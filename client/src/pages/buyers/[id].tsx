@@ -22,15 +22,53 @@ export default function BuyersDetail() {
 
   const buyerId = params?.id;
 
+  // Validate that buyerId is actually a UUID, not "new" or other route segments
+  const isValidUUID = buyerId && buyerId !== 'new' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(buyerId);
+
+  // Don't render anything if invalid ID (let the route handle it)
+  if (buyerId && !isValidUUID) {
+    return (
+      <div className="p-8 overflow-y-auto h-full">
+        <div className="max-w-4xl mx-auto">
+          <div className="text-center py-12">
+            <p className="text-muted-foreground">Invalid buyer ID</p>
+            <Button 
+              onClick={() => setLocation('/buyers')}
+              className="mt-4"
+            >
+              Back to Buyers List
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const { data: buyer, isLoading, error } = useQuery({
     queryKey: ["/api/buyers", buyerId],
-    enabled: !!buyerId,
+    queryFn: async () => {
+      const response = await fetch(`/api/buyers/${buyerId}`, { credentials: "include" });
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`${response.status}: ${errorText}`);
+      }
+      return response.json();
+    },
+    enabled: isValidUUID,
     retry: false,
   });
 
   const { data: history = [] } = useQuery({
     queryKey: ["/api/buyers", buyerId, "history"],
-    enabled: !!buyerId,
+    queryFn: async () => {
+      const response = await fetch(`/api/buyers/${buyerId}/history`, { credentials: "include" });
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`${response.status}: ${errorText}`);
+      }
+      return response.json();
+    },
+    enabled: isValidUUID,
     retry: false,
   });
 

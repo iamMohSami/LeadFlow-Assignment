@@ -8,16 +8,42 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { X } from "lucide-react";
-import { insertBuyerSchema } from "@shared/schema";
 import { z } from "zod";
 import { useState } from "react";
 
-const formSchema = insertBuyerSchema.and(z.object({
+const formSchema = z.object({
+  fullName: z.string().min(2, "Full name must be at least 2 characters").max(80, "Full name must be at most 80 characters"),
   email: z.string().email("Invalid email address").optional().or(z.literal("")),
+  phone: z.string().regex(/^[0-9]{10,15}$/, "Phone number must be 10-15 digits"),
+  city: z.enum(['Chandigarh', 'Mohali', 'Zirakpur', 'Panchkula', 'Other']),
+  propertyType: z.enum(['Apartment', 'Villa', 'Plot', 'Office', 'Retail']),
+  bhk: z.enum(['1', '2', '3', '4', 'Studio']).optional(),
+  purpose: z.enum(['Buy', 'Rent']),
   budgetMin: z.coerce.number().min(0, "Budget min must be non-negative").optional(),
   budgetMax: z.coerce.number().min(0, "Budget max must be non-negative").optional(),
+  timeline: z.enum(['0-3m', '3-6m', '>6m', 'Exploring']),
+  source: z.enum(['Website', 'Referral', 'Walk-in', 'Call', 'Other']),
+  status: z.enum(['New', 'Qualified', 'Contacted', 'Visited', 'Negotiation', 'Converted', 'Dropped']).default('New'),
   notes: z.string().max(1000, "Notes must be at most 1000 characters").optional().or(z.literal("")),
-}));
+}).refine((data) => {
+  // BHK required for Apartment and Villa
+  if ((data.propertyType === 'Apartment' || data.propertyType === 'Villa') && !data.bhk) {
+    return false;
+  }
+  return true;
+}, {
+  message: "BHK is required for Apartments and Villas",
+  path: ["bhk"],
+}).refine((data) => {
+  // Budget max must be >= budget min when both are provided
+  if (data.budgetMin && data.budgetMax && data.budgetMax < data.budgetMin) {
+    return false;
+  }
+  return true;
+}, {
+  message: "Budget max must be greater than or equal to budget min",
+  path: ["budgetMax"],
+});
 
 type FormData = z.infer<typeof formSchema>;
 
